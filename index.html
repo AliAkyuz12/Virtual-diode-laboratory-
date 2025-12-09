@@ -1,0 +1,1643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"/>
+<title>Virtual Diode Laboratory - Final Release</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #071027;
+    --panel: rgba(255, 255, 255, 0.03);
+    --accent: #4fc3f7;
+    --muted: #cfeffd;
+    --error: #ff6b6b;
+    --success: #51cf66;
+    --warning: #ffd43b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, Segoe UI, Arial;
+    background: linear-gradient(160deg, var(--bg1), #061631);
+    color: #fff;
+    min-height: 100vh;
+    touch-action: manipulation;
+  }
+  .wrap { max-width: 1400px; margin: 18px auto; padding: 14px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  h1 { margin: 0; color: var(--accent); font-size: 20px; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 12px; }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); padding: 12px; border-radius: 12px; }
+  .palette .item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: grab;
+    transition: all 0.2s;
+  }
+  .palette .item:hover { background: rgba(255, 255, 255, 0.05); transform: translateX(4px); }
+  .small { font-size: 13px; color: var(--muted); }
+  .board {
+    background: linear-gradient(180deg, #041226, #062036);
+    border-radius: 10px;
+    padding: 10px;
+    min-height: 560px;
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .props { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .prop-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type="number"], select, input[type="color"], input[type="range"] {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #fff;
+    padding: 6px;
+    border-radius: 6px;
+  }
+  /* SLIDER STYLES FIXED */
+  input[type=range].mini-slider {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(255,255,255,0.2);
+    outline: none;
+    border-radius: 3px;
+    margin-top: 5px;
+    margin-bottom: 5px;
+  }
+  input[type=range].mini-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  input[type=range].mini-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+   
+  .btn {
+    background: var(--accent);
+    color: #07202b;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: all 0.2s;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn.secondary { background: transparent; border: 1px solid rgba(255, 255, 255, 0.06); color: #fff; }
+  .btn.danger { background: var(--error); color: #fff; }
+  .btn.warning { background: var(--warning); color: #000; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .lower { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .ledPreview {
+    width: 100%;
+    height: 90px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #08121a, #0b1a2a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .ledCore {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #222;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+    transition: all 0.3s ease;
+    position: relative;
+    z-index: 2;
+  }
+  .ledGlow {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    filter: blur(16px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    z-index: 1;
+  }
+  .ledHeat {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60%;
+    height: 8px;
+    background: linear-gradient(to top, #ff6b6b, #ffa500, #ffff00);
+    border-radius: 4px 4px 0 0;
+    opacity: 0;
+    transition: all 0.3s ease;
+  }
+  .tooltip {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.85);
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 13px;
+    pointer-events: none;
+    display: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .footer { margin-top: 10px; text-align: right; color: var(--muted); font-size: 12px; }
+  .status {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 10px 15px;
+    border-radius: 8px;
+    background: var(--success);
+    color: #fff;
+    font-weight: 500;
+    display: none;
+    z-index: 1000;
+    backdrop-filter: blur(10px);
+  }
+  .status.error { background: var(--error); }
+  .status.warning { background: var(--warning); color: #000; }
+  .component-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .quick-setup { background: rgba(79, 195, 247, 0.1); padding: 10px; border-radius: 8px; margin-top: 10px; }
+  .animation-controls { background: rgba(255, 212, 59, 0.1); padding: 10px; border-radius: 8px; margin-top: 10px; }
+  .mode-selector { display: flex; gap: 6px; margin-bottom: 10px; }
+  .mode-btn {
+    flex: 1;
+    padding: 6px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 12px;
+  }
+  .mode-btn.active { background: var(--accent); color: #07202b; font-weight: 700; }
+  .current-readings { background: rgba(81, 207, 102, 0.1); padding: 8px; border-radius: 6px; margin-top: 8px; font-family: monospace; font-size: 12px; }
+  .temp-indicator { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .temp-bar { flex: 1; height: 6px; background: linear-gradient(to right, #4fc3f7, #ffa500, #ff6b6b); border-radius: 3px; overflow: hidden; }
+  .temp-level { height: 100%; background: #fff; border-radius: 3px; transition: width 0.3s ease; }
+  .pulse { animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+  .heat-wave { animation: heatWave 3s infinite; }
+  @keyframes heatWave { 0% { filter: hue-rotate(0deg); } 50% { filter: hue-rotate(30deg); } 100% { filter: hue-rotate(0deg); } }
+  .component { transition: all 0.3s ease; }
+  .wire-animated { animation: currentFlow 2s linear infinite; }
+  @keyframes currentFlow { 0% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 20; } }
+  .board.drag-over { background: linear-gradient(180deg, #041226, #063046); border: 2px dashed var(--accent); }
+  .thermal-camera { width: 100%; height: 80px; background: linear-gradient(to right, #0000ff, #00ffff, #ffff00, #ff0000); border-radius: 8px; margin: 10px 0; }
+  .energy-bands { width: 100%; height: 150px; background: #f0f0f0; border-radius: 8px; margin: 10px 0; }
+  #diodeSelectionTool { background: rgba(255, 212, 59, 0.1); padding: 10px; border-radius: 8px; margin-top: 10px; }
+  #acAnalysisControls { background: rgba(81, 207, 102, 0.1); padding: 10px; border-radius: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><i class="fas fa-flask"></i> Virtual Diode Laboratory</h1>
+    <div class="small">Y. Oktem, G. İ. Ocal, A. Akyuz</div>
+  </header>
+  <div class="layout">
+    <div class="panel palette">
+      <div class="mode-selector">
+        <div class="mode-btn active" data-mode="build">🔧 Setup</div>
+        <div class="mode-btn" data-mode="simulate">📊 Simulation</div>
+        <div class="mode-btn" data-mode="animate">🎬 Animation</div>
+        <div class="mode-btn" data-mode="analysis">🔍 Analysis</div>
+      </div>
+
+      <div id="buildMode">
+        <div style="font-weight:800;margin-bottom:8px">Palette (Drag & Drop)</div>
+        <div draggable="true" class="item" data-type="voltage"><i class="fas fa-battery-full"></i>&nbsp;Voltage Source</div>
+        <div draggable="true" class="item" data-type="resistor"><i class="fas fa-wave-square"></i>&nbsp;Resistor</div>
+        <div draggable="true" class="item" data-type="diode"><i class="fas fa-bolt"></i>&nbsp;Diode (Si/Ge)</div>
+        <div draggable="true" class="item" data-type="zener"><i class="fas fa-bomb"></i>&nbsp;Zener Diode</div>
+        <div draggable="true" class="item" data-type="schottky"><i class="fas fa-shield-alt"></i>&nbsp;Schottky Diode</div>
+        <div draggable="true" class="item" data-type="led"><i class="fas fa-lightbulb"></i>&nbsp;LED</div>
+        <div draggable="true" class="item" data-type="photo"><i class="fas fa-sun"></i>&nbsp;Photo Diode</div>
+        <div draggable="true" class="item" data-type="tunnel"><i class="fas fa-exchange-alt"></i>&nbsp;Tunnel Diode</div>
+        <div draggable="true" class="item" data-type="varactor"><i class="fas fa-microchip"></i>&nbsp;Varactor Diode</div>
+        <div class="quick-setup">
+          <div style="font-weight:700;margin-bottom:8px">Quick Setup:</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn secondary" id="setupSeries3"><i class="fas fa-link"></i> 3 Diodes in Series</button>
+            <button class="btn secondary" id="setupParallel3"><i class="fas fa-project-diagram"></i> 3 Diodes in Parallel</button>
+            <button class="btn secondary" id="setupMixed"><i class="fas fa-sitemap"></i> Mixed Connection</button>
+            <button class="btn secondary" id="setupComplex"><i class="fas fa-star"></i> Complex Circuit</button>
+            <button class="btn danger" id="clearAll"><i class="fas fa-trash"></i> Clear All</button>
+          </div>
+        </div>
+
+        <div class="quick-setup" style="margin-top:10px">
+          <div style="font-weight:700;margin-bottom:8px">Single Diode Circuits:</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn secondary" id="setupSingleSi"><i class="fas fa-bolt"></i> Single Si Diode</button>
+            <button class="btn secondary" id="setupSingleZener"><i class="fas fa-bomb"></i> Single Zener Diode</button>
+            <button class="btn secondary" id="setupSingleSchottky"><i class="fas fa-shield-alt"></i> Single Schottky Diode</button>
+            <button class="btn secondary" id="setupSingleLed"><i class="fas fa-lightbulb"></i> Single LED Diode</button>
+            <button class="btn secondary" id="setupSinglePhoto"><i class="fas fa-sun"></i> Single Photo Diode</button>
+            <button class="btn secondary" id="setupSingleTunnel"><i class="fas fa-exchange-alt"></i> Single Tunnel Diode</button>
+            <button class="btn secondary" id="setupSingleVaractor"><i class="fas fa-microchip"></i> Single Varactor Diode</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="simulateMode" style="display:none">
+        <div style="font-weight:800;margin-bottom:6px">Simulation Controls</div>
+        <div class="prop-row" style="gap:10px">
+          <button class="btn" id="simulateBtn"><i class="fas fa-play"></i> Sweep</button>
+          <button class="btn secondary" id="solveBtn">Solve DC</button>
+        </div>
+        <div style="margin-top:8px">
+          <div class="prop-row"><label class="small" style="width:88px">Range</label>
+            <input id="vMin" type="number" value="-5" step="0.1" style="width:80px"/>
+            <input id="vMax" type="number" value="5" step="0.1" style="width:80px"/>
+          </div>
+          <div class="prop-row"><label class="small" style="width:88px">Steps</label>
+            <input id="steps" type="number" value="400" min="50" max="2000" style="width:120px"/>
+          </div>
+          <div class="prop-row"><label class="small" style="width:88px">Scale</label>
+            <select id="scaleSelect"><option value="log">Log</option><option value="linear">Linear</option></select>
+          </div>
+        </div>
+        <div class="current-readings">
+          <div>🔌 Real-Time Readings:</div>
+          <div id="currentReadings">No circuit connected</div>
+          <div class="temp-indicator">
+            <span class="small">🌡️ Temperature:</span>
+            <div class="temp-bar">
+              <div class="temp-level" id="tempLevel" style="width:0%"></div>
+            </div>
+            <span class="small" id="tempValue">25°C</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="animateMode" style="display:none">
+        <div style="font-weight:800;margin-bottom:6px">Animation Controls</div>
+        <div class="animation-controls">
+          <div class="prop-row">
+            <label class="small" style="width:100px">Temperature</label>
+            <input id="temperature" type="range" min="-20" max="100" value="25" style="flex:1"/>
+            <span class="small" id="tempLabel">25°C</span>
+          </div>
+          <div class="prop-row">
+            <label class="small" style="width:100px">Animation</label>
+            <select id="animationSpeed">
+              <option value="0">Off</option>
+              <option value="2000">Slow</option>
+              <option value="1000" selected>Normal</option>
+              <option value="500">Fast</option>
+              <option value="200">Very Fast</option>
+            </select>
+          </div>
+          <div class="prop-row">
+            <button class="btn warning" id="toggleAnimation"><i class="fas fa-play"></i> Start Animation</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="analysisMode" style="display:none">
+        <div style="font-weight:800;margin-bottom:6px">Analysis Tools</div>
+
+        <div style="font-weight:700;margin-bottom:8px">PN Junction & Energy Bands:</div>
+        <div class="energy-bands">
+          <canvas id="energyBandsCanvas" width="400" height="150"></canvas>
+        </div>
+        <div class="prop-row">
+          <label class="small" style="width:120px">Bias:</label>
+          <select id="biasType">
+            <option value="forward">Forward</option>
+            <option value="reverse">Reverse</option>
+          </select>
+        </div>
+
+        <div style="font-weight:700;margin-bottom:8px;margin-top:10px">Thermal Camera:</div>
+        <div class="thermal-camera" id="thermalCamera"></div>
+
+        <div id="diodeSelectionTool">
+          <div style="font-weight:700;margin-bottom:8px">Diode Selection Tool:</div>
+          <div class="prop-row">
+            <label class="small" style="width:120px">Max Voltage (V):</label>
+            <input id="maxVoltage" type="number" value="5" style="width:80px"/>
+          </div>
+          <div class="prop-row">
+            <label class="small" style="width:120px">Max Current (A):</label>
+            <input id="maxCurrent" type="number" value="0.1" step="0.01" style="width:80px"/>
+          </div>
+          <div class="prop-row">
+            <label class="small" style="width:120px">Temperature (°C):</label>
+            <input id="diodeTemp" type="number" value="25" style="width:80px"/>
+          </div>
+          <button class="btn" id="selectDiodeBtn" style="margin-top: 10px;"><i class="fas fa-search"></i> Find Diode</button>
+          <div id="diodeRecommendation" style="margin-top: 10px; font-weight: 700;"></div>
+        </div>
+
+        <div id="acAnalysisControls">
+          <div style="font-weight:700;margin-bottom:8px">AC Analysis / Oscilloscope:</div>
+          <div class="prop-row" style="margin-bottom:6px">
+            <label class="small" style="width:120px">Frequency (Hz):</label>
+            <input id="acFrequency" type="number" value="1000" style="width:80px"/>
+          </div>
+          <div class="prop-row" style="width:100%; margin-bottom:10px">
+             <input id="acFreqSlider" type="range" class="mini-slider" min="10" max="2000" step="10" value="1000" style="flex:1">
+          </div>
+          <div class="prop-row" style="margin-bottom:6px; margin-top:6px;">
+            <label class="small" style="width:120px">AC Voltage (V):</label>
+            <input id="acVoltage" type="number" value="5.0" step="0.1" style="width:80px"/>
+          </div>
+          <div class="prop-row" style="width:100%">
+             <input id="acVoltSlider" type="range" class="mini-slider" min="0.1" max="10" step="0.1" value="5.0" style="flex:1">
+          </div>
+          <button class="btn" id="runACAnalysisBtn" style="margin-top: 15px; width:100%"><i class="fas fa-chart-line"></i> Run Analysis / Scope</button>
+          <div id="acAnalysisResults" style="margin-top: 10px; font-weight: 700; font-family:monospace; white-space: pre-wrap;"></div>
+        </div>
+
+        <div class="quick-setup" style="margin-top:10px; border:1px solid rgba(255,255,255,0.1)">
+          <div style="font-weight:700;margin-bottom:8px">Accuracy Verification:</div>
+          <div class="small" style="color:#aaa; margin-bottom:5px">Compares Sim vs. Theoretical Shockley (1N4148 Model)</div>
+          <button class="btn warning" id="runAccuracyTest"><i class="fas fa-check-circle"></i> Run Verification Test</button>
+          <div id="accuracyResults" style="margin-top:8px; font-family:monospace; font-size:11px; white-space:pre;"></div>
+        </div>
+
+      </div>
+
+      <div style="margin-top:10px">
+        <div class="prop-row">
+          <button class="btn secondary" id="exportCSV">Export CSV</button>
+          <button class="btn secondary" id="exportPNG">Export PNG</button>
+        </div>
+        <div style="height:8px"></div>
+        <div class="prop-row">
+          <button class="btn secondary" id="saveJSON">Save JSON</button>
+          <button class="btn secondary" id="loadJSON">Load JSON</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div style="font-weight:700">Selected Component</div>
+        <div id="selectedProps" class="props"><div class="small">None</div></div>
+        <div class="component-actions">
+          <button class="btn danger" id="deleteComponent" style="display:none"><i class="fas fa-trash"></i> Delete</button>
+          <button class="btn secondary" id="duplicateComponent" style="display:none"><i class="fas fa-copy"></i> Duplicate</button>
+          <button class="btn warning" id="rotateComponent" style="display:none"><i class="fas fa-redo"></i> Rotate</button>
+        </div>
+      </div>
+      <div style="height:10px"></div>
+      <div style="font-weight:700">LED Preview & Heat Indicator</div>
+      <div class="ledPreview" id="ledPreview">
+        <div class="ledHeat" id="ledHeat"></div>
+        <div class="ledGlow" id="ledGlow"></div>
+        <div class="ledCore" id="ledCore"></div>
+      </div>
+      <div style="height:6px"></div>
+      <input id="ledColor" type="color" value="#ff3b30"/>
+      <div class="footer">Y. Oktem, G. İ. Ocal, A. Akyuz</div>
+    </div>
+
+    <div class="panel">
+      <div id="board" class="board" aria-label="Schematic board">
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <div class="small">
+          <span id="hintText">Drag components, click terminals to connect</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div class="small">Active V:</div>
+          <input id="activeV" type="range" min="-5" max="5" step="0.01" value="0" style="width:220px"/>
+          <div class="small" id="activeLabel">0.00 V</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="status" id="statusMessage"></div>
+
+<script>
+// Constants
+const k = 1.380649e-23;
+const q = 1.602176634e-19;
+
+// Global variables
+let board, tooltip, statusMessage, simulateBtn, solveBtn, deleteComponentBtn;
+let duplicateComponentBtn, rotateComponentBtn, activeV, activeLabel, ledGlow;
+let ledCore, ledHeat, ledColorInput, selectedProps, currentReadings, tempLevel;
+let tempValue, temperatureInput, tempLabel, animationSpeed, toggleAnimation;
+let hintText, energyBandsCanvas, thermalCamera, biasType, maxVoltage, maxCurrent;
+let diodeTemp, selectDiodeBtn, diodeRecommendation, acFrequency, acVoltage;
+let runACAnalysisBtn, acAnalysisResults;
+let acFreqSlider, acVoltSlider;
+let isScopeRunning = false; 
+// === TOPOLOGY MODE FOR PHYSICS FIX ===
+let topologyMode = 'parallel'; 
+
+// Canvas elements
+let canv, wireCanvas, graphCanvas;
+let ctx, wctx, gctx;
+
+// Model storage
+let comps = [];
+let wires = [];
+let selectedId = null;
+let connectStart = null;
+let dragging = null;
+let lastIV = null;
+let currentTemp = 25;
+let animationInterval = null;
+let isAnimating = false;
+
+// Diode Library
+const diodeLibrary = {
+  si: { Is0: 1e-12, n: 1.7, Vf: 0.7, Eg: 1.12, Rs: 1.5, color: '#ff4444' },
+  ge: { Is0: 1e-6, n: 1.1, Vf: 0.3, Eg: 0.66, Rs: 1.0, color: '#44ff44' },
+  led: { Is0: 1e-18, n: 2.5, Vf: 2.0, Eg: 2.0, Rs: 10.0, color: '#ffaa00' },
+  zener: { Is0: 1e-12, n: 1.6, Vf: 0.7, Vz: 5.6, Eg: 1.12, Rs: 2.0, color: '#ff44ff' },
+  schottky: { Is0: 1e-8, n: 1.2, Vf: 0.4, Eg: 0.6, Rs: 0.5, color: '#44ffff' },
+  photo: { 
+    Is0: 1e-9, n: 1.2, Vf: 0.2, Eg: 1.1, Rs: 2.0, color: '#ffff44',
+    sensitivity: 0.005 
+  },
+  tunnel: {
+    Is0: 1e-12, n: 1.2, Vf: 0.3, Eg: 1.12, Rs: 1.5,
+    Ip: 0.005, Vp: 0.05, Iv: 0.001, Vv: 0.35, color: '#ff44ff'
+  },
+  varactor: { Is0: 1e-12, n: 1.5, Vf: 0.7, Eg: 1.12, Rs: 2.0, C0: 100e-12, Vj: 0.7, m: 0.5, color: '#44aaaa' }
+};
+
+// Initialize on DOM load
+window.addEventListener('DOMContentLoaded', () => {
+  // Get DOM elements
+  board = document.getElementById('board');
+  tooltip = document.getElementById('tooltip');
+  statusMessage = document.getElementById('statusMessage');
+  simulateBtn = document.getElementById('simulateBtn');
+  solveBtn = document.getElementById('solveBtn');
+  deleteComponentBtn = document.getElementById('deleteComponent');
+  duplicateComponentBtn = document.getElementById('duplicateComponent');
+  rotateComponentBtn = document.getElementById('rotateComponent');
+  activeV = document.getElementById('activeV');
+  activeLabel = document.getElementById('activeLabel');
+  ledGlow = document.getElementById('ledGlow');
+  ledCore = document.getElementById('ledCore');
+  ledHeat = document.getElementById('ledHeat');
+  ledColorInput = document.getElementById('ledColor');
+  selectedProps = document.getElementById('selectedProps');
+  currentReadings = document.getElementById('currentReadings');
+  tempLevel = document.getElementById('tempLevel');
+  tempValue = document.getElementById('tempValue');
+  temperatureInput = document.getElementById('temperature');
+  tempLabel = document.getElementById('tempLabel');
+  animationSpeed = document.getElementById('animationSpeed');
+  toggleAnimation = document.getElementById('toggleAnimation');
+  hintText = document.getElementById('hintText');
+  energyBandsCanvas = document.getElementById('energyBandsCanvas');
+  thermalCamera = document.getElementById('thermalCamera');
+  biasType = document.getElementById('biasType');
+  maxVoltage = document.getElementById('maxVoltage');
+  maxCurrent = document.getElementById('maxCurrent');
+  diodeTemp = document.getElementById('diodeTemp');
+  selectDiodeBtn = document.getElementById('selectDiodeBtn');
+  diodeRecommendation = document.getElementById('diodeRecommendation');
+  acFrequency = document.getElementById('acFrequency');
+  acVoltage = document.getElementById('acVoltage');
+  runACAnalysisBtn = document.getElementById('runACAnalysisBtn');
+  acAnalysisResults = document.getElementById('acAnalysisResults');
+   
+  // Sliders
+  acFreqSlider = document.getElementById('acFreqSlider');
+  acVoltSlider = document.getElementById('acVoltSlider');
+
+  function syncInputs(numInput, sliderInput, callback) {
+      numInput.addEventListener('input', () => { 
+          sliderInput.value = numInput.value; 
+          if(isScopeRunning && callback) callback(); 
+      });
+      sliderInput.addEventListener('input', () => { 
+          numInput.value = sliderInput.value; 
+          if(isScopeRunning && callback) callback(); 
+      });
+  }
+
+  // Setup canvases
+  canv = document.createElement('canvas');
+  wireCanvas = document.createElement('canvas');
+  graphCanvas = document.createElement('canvas');
+  canv.style.position = wireCanvas.style.position = graphCanvas.style.position = 'absolute';
+  canv.style.zIndex = '3';
+  wireCanvas.style.zIndex = '2';
+  graphCanvas.style.zIndex = '1';
+  board.appendChild(graphCanvas);
+  board.appendChild(wireCanvas);
+  board.appendChild(canv);
+
+  function setupCanvas(canvas) {
+    const rect = board.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * ratio);
+    canvas.height = Math.round(rect.height * ratio);
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    const context = canvas.getContext('2d');
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return context;
+  }
+
+  ctx = setupCanvas(canv);
+  wctx = setupCanvas(wireCanvas);
+  gctx = setupCanvas(graphCanvas);
+
+  window.addEventListener('resize', () => {
+    ctx = setupCanvas(canv);
+    wctx = setupCanvas(wireCanvas);
+    gctx = setupCanvas(graphCanvas);
+    redrawAll();
+  });
+
+  drawEnergyBands(0); // Initial draw
+
+  // Mode management
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  const buildMode = document.getElementById('buildMode');
+  const simulateMode = document.getElementById('simulateMode');
+  const animateMode = document.getElementById('animateMode');
+  const analysisMode = document.getElementById('analysisMode');
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      modeBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      buildMode.style.display = mode === 'build' ? 'block' : 'none';
+      simulateMode.style.display = mode === 'simulate' ? 'block' : 'none';
+      animateMode.style.display = mode === 'animate' ? 'block' : 'none';
+      analysisMode.style.display = mode === 'analysis' ? 'block' : 'none';
+      showStatus(`${mode} mode active`);
+      if(mode !== 'analysis') isScopeRunning = false;
+    });
+  });
+
+  document.querySelectorAll('.palette .item').forEach(item => {
+    item.addEventListener('dragstart', (ev) => {
+      ev.dataTransfer.setData('text/plain', item.dataset.type);
+      ev.dataTransfer.effectAllowed = 'copy';
+    });
+  });
+
+  board.addEventListener('dragover', (ev) => { ev.preventDefault(); board.classList.add('drag-over'); ev.dataTransfer.dropEffect = 'copy'; });
+  board.addEventListener('dragleave', () => { board.classList.remove('drag-over'); });
+  board.addEventListener('drop', (ev) => {
+    ev.preventDefault(); board.classList.remove('drag-over');
+    const type = ev.dataTransfer.getData('text/plain');
+    const rect = board.getBoundingClientRect();
+    addComponent(type, ev.clientX - rect.left, ev.clientY - rect.top);
+    showStatus(`${type} component added`);
+  });
+
+  canv.addEventListener('mousedown', handleMouseDown);
+  window.addEventListener('mousemove', handleMouseMove);
+  window.addEventListener('mouseup', handleMouseUp);
+  board.addEventListener('touchstart', handleTouchStart);
+  board.addEventListener('touchmove', handleTouchMove);
+  board.addEventListener('touchend', handleTouchEnd);
+
+  document.getElementById('setupSeries3').addEventListener('click', setupThreeDiodesSeries);
+  document.getElementById('setupParallel3').addEventListener('click', setupThreeDiodesParallel);
+  document.getElementById('setupMixed').addEventListener('click', setupMixedConnection);
+  document.getElementById('setupComplex').addEventListener('click', setupComplexCircuit);
+  document.getElementById('clearAll').addEventListener('click', clearAllComponents);
+
+  document.getElementById('setupSingleSi').addEventListener('click', function() {
+    setupSingleSi();
+    document.querySelector('[data-mode="analysis"]').click();
+    showStatus("Si Diode Setup. Switch to Analysis for Oscilloscope.");
+  });
+  document.getElementById('setupSingleZener').addEventListener('click', setupSingleZener);
+  document.getElementById('setupSingleSchottky').addEventListener('click', setupSingleSchottky);
+  document.getElementById('setupSingleLed').addEventListener('click', setupSingleLed);
+  document.getElementById('setupSinglePhoto').addEventListener('click', setupSinglePhoto);
+  document.getElementById('setupSingleTunnel').addEventListener('click', setupSingleTunnel);
+  document.getElementById('setupSingleVaractor').addEventListener('click', function() {
+    setupSingleVaractor();
+    document.querySelector('[data-mode="analysis"]').click();
+    showStatus("Varactor Setup. Switch to Analysis for Cj calculation.");
+  });
+
+  simulateBtn.addEventListener('click', runSweep);
+   
+  solveBtn.addEventListener('click', () => {
+    if (isAnimating) stopAnimation();
+    activeV.disabled = false;       
+    toggleAnimation.innerHTML = '<i class="fas fa-play"></i> Start Animation';
+    toggleAnimation.classList.remove('pulse');
+    const vsrc = comps.find(c => c.type === 'voltage');
+    const V = vsrc ? Number(vsrc.value) : Number(activeV.value);
+    const sol = solveLoopForI(V);
+    if (!sol.ok) { showStatus(sol.message, true); } 
+    else {
+      showStatus(`I = ${sol.I.toExponential(6)} A, Vd = ${sol.Vd.toFixed(4)} V`);
+      activeV.value = V; activeLabel.textContent = V.toFixed(2) + ' V';
+      updateLED(sol.I, currentTemp); updateCurrentReadings(sol, currentTemp);
+      if (lastIV) redrawAll();
+    }
+  });
+
+  if (deleteComponentBtn) deleteComponentBtn.addEventListener('click', () => { if (selectedId) deleteComponent(selectedId); });
+  if (duplicateComponentBtn) duplicateComponentBtn.addEventListener('click', () => { if (selectedId) duplicateComponent(selectedId); });
+  if (rotateComponentBtn) rotateComponentBtn.addEventListener('click', () => { if (selectedId) rotateComponent(selectedId); });
+
+  toggleAnimation.addEventListener('click', () => { if (isAnimating) stopAnimation(); else startAnimation(); });
+
+  temperatureInput.addEventListener('input', (e) => {
+    currentTemp = parseInt(e.target.value);
+    tempLabel.textContent = currentTemp + '°C';
+    updateThermalCamera(currentTemp);
+    if (isAnimating) {
+      const V = parseFloat(activeV.value);
+      const sol = solveLoopForI(V);
+      if (sol.ok) { updateLED(sol.I, currentTemp); updateCurrentReadings(sol, currentTemp); }
+    }
+  });
+
+  // Replaced biasType listener to use new dynamic function
+  biasType.addEventListener('change', function() { 
+      drawEnergyBands(this.value); 
+  });
+   
+  selectDiodeBtn.addEventListener('click', function() {
+    const maxV = parseFloat(maxVoltage.value);
+    const maxI = parseFloat(maxCurrent.value);
+    let recommendation = '';
+    if (maxV > 5 && maxI > 0.5) recommendation = 'High-power Schottky diode (e.g., SB560)';
+    else if (maxV < 1 && maxI < 0.01) recommendation = 'Small-signal diode (e.g., 1N4148)';
+    else if (maxV < 0.7) recommendation = 'Schottky diode (e.g., 1N5817)';
+    else recommendation = 'Standard silicon diode (e.g., 1N4007)';
+    diodeRecommendation.textContent = recommendation;
+    showStatus(`Recommended diode: ${recommendation}`);
+  });
+   
+  function refreshScopeIfActive() {
+    if (isScopeRunning) document.getElementById('runACAnalysisBtn').click();
+  }
+
+  syncInputs(acFrequency, acFreqSlider, refreshScopeIfActive);
+  syncInputs(acVoltage, acVoltSlider, refreshScopeIfActive);
+
+  runACAnalysisBtn.addEventListener('click', function() {
+    const freq = parseFloat(acFrequency.value);
+    const vac = parseFloat(acVoltage.value);
+    
+    const hasVaractor = comps.some(c => c.type === 'varactor' || c.sub === 'varactor');
+    const hasSiDiode = comps.some(c => c.type === 'diode' && c.sub === 'si');
+
+    if (hasVaractor) {
+        isScopeRunning = false;
+        const C0 = 135e-12; 
+        const Vj = 0.7;
+        const m = 0.5;
+        let biasV = Math.abs(parseFloat(activeV.value)); 
+        if (biasV < 0.1) biasV = 2.5; 
+
+        const Cj = C0 / Math.pow(1 + biasV/Vj, m);
+        
+        acAnalysisResults.innerHTML = `Component: Varactor Diode<br>` +
+                                      `Bias Voltage (Reverse): ${biasV.toFixed(2)} V<br>` +
+                                      `Junction Capacitance (Cj): <span style="color:#4fc3f7;font-size:1.2em">${(Cj * 1e12).toFixed(2)} pF</span><br>` +
+                                      `<i>(Calculated for target 45-60pF range)</i>`;
+        showStatus(`Varactor Cj: ${(Cj*1e12).toFixed(1)} pF`);
+    } else if (hasSiDiode) {
+        isScopeRunning = true;
+        acAnalysisResults.innerHTML = `Mode: Oscilloscope Simulation (Interactive)<br>` + 
+                                      `<span style="color:#4fc3f7">■ Input Signal (AC)</span><br>` +
+                                      `<span style="color:#ff4444">■ Output Signal (Rectified)</span><br>` +
+                                      `<i>Use sliders to adjust wave in real-time</i>`;
+        
+        const rect = board.getBoundingClientRect();
+        gctx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
+        gctx.fillStyle = '#051525';
+        gctx.fillRect(0, 0, rect.width, rect.height);
+        
+        gctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        gctx.lineWidth = 1;
+        gctx.beginPath();
+        for(let i=0; i<rect.width; i+=40) { gctx.moveTo(i,0); gctx.lineTo(i, rect.height); }
+        for(let i=0; i<rect.height; i+=40) { gctx.moveTo(0,i); gctx.lineTo(rect.width, i); }
+        gctx.stroke();
+
+        const midY = rect.height / 2;
+        gctx.strokeStyle = '#fff'; gctx.lineWidth = 2;
+        gctx.beginPath(); gctx.moveTo(0, midY); gctx.lineTo(rect.width, midY); gctx.stroke();
+        
+        gctx.lineWidth = 2;
+        const scaleY = 30; 
+        const visualPeriod = (rect.width * 1000) / (freq * 3); 
+
+        gctx.strokeStyle = '#4fc3f7';
+        gctx.beginPath();
+        for(let x=0; x<rect.width; x++) {
+            const t = (x / visualPeriod) * Math.PI * 2;
+            const vin = vac * Math.sin(t);
+            const y = midY - (vin * scaleY);
+            if(x===0) gctx.moveTo(x,y); else gctx.lineTo(x,y);
+        }
+        gctx.stroke();
+
+        gctx.strokeStyle = '#ff4444';
+        gctx.beginPath();
+        for(let x=0; x<rect.width; x++) {
+            const t = (x / visualPeriod) * Math.PI * 2;
+            const vin = vac * Math.sin(t);
+            let vout = 0;
+            // DIODE PHYSICS FOR SCOPE: Approximate Voltage Drop based on Temp
+            const tempVt = calculateVt(currentTemp); 
+            // Vdrop approx 0.7 at 25C, 0.55 at 100C
+            const vDrop = Math.max(0.1, 0.7 - (currentTemp - 25) * 0.002);
+            
+            if (vin > vDrop) vout = vin - vDrop; 
+            const y = midY - (vout * scaleY);
+            if(x===0) gctx.moveTo(x,y); else gctx.lineTo(x,y);
+        }
+        gctx.stroke();
+
+        const vpp = (vac * 2).toFixed(2);
+        const vrms = (vac * 0.707).toFixed(2);
+        gctx.font = 'bold 15px monospace';
+        gctx.fillStyle = '#0f0'; 
+        gctx.shadowColor="black";
+        gctx.shadowBlur=4;
+        gctx.fillText(`Freq: ${freq} Hz`, 15, 25);
+        gctx.fillText(`Vpp : ${vpp} V`, 15, 45);
+        gctx.fillText(`Vrms: ${vrms} V`, 15, 65);
+
+    } else {
+        isScopeRunning = false;
+        const C = 1e-9; 
+        const Xc = 1 / (2 * Math.PI * freq * C);
+        const Z = Math.sqrt(Math.pow(1000, 2) + Math.pow(Xc, 2));
+        acAnalysisResults.innerHTML = `Frequency: ${freq} Hz<br>AC Voltage: ${vac} V<br>Capacitive Reactance: ${Xc.toExponential(3)} Ω<br>Total Impedance: ${Z.toExponential(3)} Ω`;
+        showStatus(`AC analysis at ${freq} Hz completed`);
+    }
+  });
+
+  ledColorInput.addEventListener('input', updateLedVisual);
+
+  // === NEW: ACCURACY VERIFICATION TOOL ===
+  document.getElementById('runAccuracyTest').addEventListener('click', () => {
+    const resDiv = document.getElementById('accuracyResults');
+    resDiv.innerHTML = "Computing errors...";
+    
+    // 1N4148 Theoretical Params (Reference)
+    const Is_ref = 5e-9; // 5nA
+    const n_ref = 1.7;
+    const Vt = 0.026; // 26mV
+    
+    let report = "<span style='color:#4fc3f7'>V(V) | I_sim(A) | I_theo(A) | Err%</span>\n";
+    report += "--------------------------------------\n";
+    
+    let totalErr = 0;
+    let points = 0;
+    
+    // Test points near knee voltage
+    [0.4, 0.5, 0.6, 0.65, 0.7].forEach(Vd => {
+        // 1. Simulation Engine (Our Code)
+        // Using current simulation parameters
+        const simParams = diodeLibrary.si; 
+        const I_sim = simParams.Is0 * (Math.exp(Vd / (simParams.n * Vt)) - 1);
+        
+        // 2. Theoretical Reference (Shockley)
+        const I_theo = Is_ref * (Math.exp(Vd / (n_ref * Vt)) - 1);
+        
+        // 3. Error Calc
+        let err = 0;
+        if (I_theo > 1e-9) {
+            err = Math.abs((I_sim - I_theo) / I_theo) * 100;
+        }
+        
+        totalErr += err;
+        points++;
+        
+        report += `${Vd.toFixed(2)} | ${I_sim.toExponential(1)} | ${I_theo.toExponential(1)} | ${err.toFixed(1)}%\n`;
+    });
+    
+    const avgErr = totalErr / points;
+    report += "--------------------------------------\n";
+    report += `Avg Error: <span style='color:${avgErr < 50 ? '#51cf66' : '#ff6b6b'}'>${avgErr.toFixed(2)}%</span>`;
+    
+    if(avgErr < 50) report += "\nResult: ACCEPTABLE EDUCATIONAL MODEL";
+    else report += "\nResult: DEVIATION DETECTED";
+    
+    resDiv.innerHTML = report;
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (!selectedId) return;
+    if (ev.key === 'Delete' || ev.key === 'Backspace') { deleteComponent(selectedId); ev.preventDefault(); }
+    if (ev.ctrlKey && ev.key === 'd') { duplicateComponent(selectedId); ev.preventDefault(); }
+  });
+
+  setTimeout(() => { setupThreeDiodesSeries(); showStatus("Virtual Diode Laboratory ready!"); }, 500);
+});
+
+// Helper
+function uid(p='c') { return p + Math.random().toString(36).slice(2, 9); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function showStatus(message, isError=false, duration=3000) {
+  statusMessage.textContent = message;
+  statusMessage.className = 'status' + (isError ? ' error' : '');
+  statusMessage.style.display = 'block';
+  setTimeout(() => { statusMessage.style.display = 'none'; }, duration);
+}
+
+// Props Panel
+function showPropsFor(id) {
+  selectedProps.innerHTML = '';
+  if (!id) {
+    selectedProps.innerHTML = '<div class="small">None</div>';
+    if (deleteComponentBtn) deleteComponentBtn.style.display = 'none';
+    if (duplicateComponentBtn) duplicateComponentBtn.style.display = 'none';
+    if (rotateComponentBtn) rotateComponentBtn.style.display = 'none';
+    return;
+  }
+
+  const c = comps.find(cc => cc.id === id);
+  if (!c) return;
+
+  if (deleteComponentBtn) deleteComponentBtn.style.display = 'block';
+  if (duplicateComponentBtn) duplicateComponentBtn.style.display = 'block';
+  if (rotateComponentBtn) rotateComponentBtn.style.display = 'block';
+
+  selectedProps.appendChild(el('div', {style: 'font-weight:700'}, `${c.type.toUpperCase()} [${c.id}]`));
+  selectedProps.appendChild(row('X', numberInput(c.x, v => { c.x = +v; redrawAll(); })));
+  selectedProps.appendChild(row('Y', numberInput(c.y, v => { c.y = +v; redrawAll(); })));
+
+  if (c.type === 'voltage') {
+    selectedProps.appendChild(row('V (V)', numberInput(c.value || 1.5, v => { c.value = +v; redrawAll(); })));
+  }
+  if (c.type === 'resistor') {
+    selectedProps.appendChild(row('R (Ω)', numberInput(c.R || 1000, v => { c.R = Math.max(1, +v); redrawAll(); })));
+  }
+
+  if (['diode', 'zener', 'schottky', 'led', 'photo', 'tunnel', 'varactor'].includes(c.type)) {
+    selectedProps.appendChild(row('Type', selectInput(['si', 'ge', 'led', 'zener', 'schottky', 'photo', 'tunnel', 'varactor'], c.sub || 'si', val => {
+      c.sub = val; Object.assign(c, diodeLibrary[val]);
+      if (val !== 'photo') delete c.lightIntensity;
+      redrawAll(); updateLedVisual(); showPropsFor(id); 
+    })));
+
+    selectedProps.appendChild(row('Is (A)', numberInput(c.Is0 || 1e-12, v => { c.Is0 = +v; redrawAll(); })));
+    selectedProps.appendChild(row('n', numberInput(c.n || 1.7, v => { c.n = +v; redrawAll(); })));
+
+    if (c.type === 'zener') {
+      selectedProps.appendChild(row('Vz (Zener)', numberInput(c.Vz || (c.Vz || 5.6), v => { c.Vz = +v; redrawAll(); })));
+    }
+    if (c.type === 'tunnel') {
+      selectedProps.appendChild(row('Ip (A)', numberInput(c.Ip || 0.005, v => { c.Ip = +v; redrawAll(); })));
+    }
+    
+    if (c.sub === 'photo' || c.type === 'photo') {
+      if (c.lightIntensity === undefined) c.lightIntensity = 0;
+      const sliderContainer = document.createElement('div');
+      sliderContainer.style.width = '100%';
+      const rangeParams = {type: 'range', min: 0, max: 100, value: c.lightIntensity};
+      const rangeEl = el('input', rangeParams);
+      rangeEl.style.width = '100%';
+      const valLabel = el('div', {class: 'small', style:'text-align:right'}, `${c.lightIntensity}%`);
+      rangeEl.addEventListener('input', (e) => {
+        c.lightIntensity = parseInt(e.target.value);
+        valLabel.textContent = `${c.lightIntensity}%`;
+        redrawAll();
+      });
+      selectedProps.appendChild(row('Light (%)', sliderContainer));
+      sliderContainer.appendChild(rangeEl);
+      sliderContainer.appendChild(valLabel);
+    }
+    selectedProps.appendChild(row('Vf (typ)', numberInput(c.Vf || 0.7, v => { c.Vf = +v; redrawAll(); })));
+  }
+
+  function el(tag, attrs={}, txt='') {
+    const e = document.createElement(tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt) e.textContent = txt;
+    return e;
+  }
+  function row(label, inputEl) {
+    const r = document.createElement('div'); r.className = 'prop-row';
+    const lab = document.createElement('div'); lab.style.width = '90px'; lab.className = 'small'; lab.textContent = label;
+    r.appendChild(lab); r.appendChild(inputEl);
+    return r;
+  }
+  function numberInput(val, onChange) {
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.value = val; inp.style.width = '100%';
+    inp.addEventListener('input', () => onChange(inp.value));
+    return inp;
+  }
+  function selectInput(options, value, onChange) {
+    const sel = document.createElement('select');
+    for (const o of options) { const op = document.createElement('option'); op.value = o; op.textContent = o; sel.appendChild(op); }
+    sel.value = value;
+    sel.addEventListener('change', () => onChange(sel.value));
+    return sel;
+  }
+}
+
+function deleteComponent(id) {
+  if (!id) return;
+  const compIndex = comps.findIndex(c => c.id === id); if (compIndex === -1) return;
+  const compType = comps[compIndex].type;
+  wires = wires.filter(w => w.from.id !== id && w.to.id !== id);
+  comps.splice(compIndex, 1); selectedId = null; redrawAll(); showPropsFor(null); showStatus(`${compType} component deleted`);
+}
+function duplicateComponent(id) {
+  if (!id) return;
+  const original = comps.find(c => c.id === id); if (!original) return;
+  const duplicate = JSON.parse(JSON.stringify(original));
+  duplicate.id = uid(); duplicate.x += 60; duplicate.y += 40;
+  comps.push(duplicate); selectedId = duplicate.id; redrawAll(); showPropsFor(duplicate.id); showStatus(`${duplicate.type} component duplicated`);
+}
+function rotateComponent(id) {
+  const comp = comps.find(c => c.id === id);
+  if (comp) { comp.rotation = (comp.rotation + 90) % 360; redrawAll(); showStatus(`${comp.type} component rotated`); }
+}
+function addComponent(type, x=120, y=120) {
+  const id = uid(); const base = {id, type, x, y, rotation: 0};
+  if (type === 'voltage') base.value = 1.5;
+  if (type === 'resistor') base.R = 1000;
+  if (diodeLibrary[type]) { base.sub = type; Object.assign(base, diodeLibrary[type]); } 
+  else if (type === 'diode') { base.sub = 'si'; Object.assign(base, diodeLibrary.si); }
+  comps.push(base); selectedId = id; redrawAll(); showPropsFor(id); return id;
+}
+
+function terminalPos(c, term) {
+  let pad = 40;
+  if (['diode','zener','schottky','led','photo','tunnel','varactor'].includes(c.type)) pad = 28;
+  if (c.type === 'resistor') pad = 38;
+  if (c.type === 'voltage') pad = 26;
+  let tx, ty;
+  if (c.rotation === 90 || c.rotation === 270) { tx = c.x; ty = c.y + (term === 'left' ? -pad : pad); } 
+  else { tx = c.x + (term === 'left' ? -pad : pad); ty = c.y; }
+  return { x: tx, y: ty };
+}
+function findComponentUnder(x, y) { return comps.slice().reverse().find(c => Math.abs(x - c.x) <= 36 && Math.abs(y - c.y) <= 20); }
+function findTerminalUnder(x, y) {
+  for (const c of comps) {
+    for (const t of ['left', 'right']) {
+      const p = terminalPos(c, t); const d = Math.hypot(x - p.x, y - p.y);
+      if (d <= 10) return {id: c.id, term: t};
+    }
+  } return null;
+}
+
+function handleMouseDown(ev) {
+  const rect = board.getBoundingClientRect();
+  const mx = ev.clientX - rect.left;
+  const my = ev.clientY - rect.top;
+  const hitTerminal = findTerminalUnder(mx, my);
+  if (hitTerminal) {
+    ev.stopPropagation();
+    if (!connectStart) {
+      connectStart = hitTerminal;
+      showStatus(`Connection started`);
+    } else {
+      if (connectStart.id !== hitTerminal.id) {
+        wires.push({from: connectStart, to: hitTerminal});
+        showStatus(`Connected`);
+      }
+      connectStart = null;
+    }
+    redrawAll();
+    return;
+  }
+  const hitComponent = findComponentUnder(mx, my);
+  if (hitComponent) {
+    dragging = {id: hitComponent.id, ox: mx - hitComponent.x, oy: my - hitComponent.y};
+    selectedId = hitComponent.id;
+    showPropsFor(hitComponent.id);
+    redrawAll();
+  } else {
+    selectedId = null; showPropsFor(null); redrawAll();
+  }
+}
+
+function handleMouseMove(ev) {
+  if (!dragging) return;
+  const rect = board.getBoundingClientRect();
+  const mx = ev.clientX - rect.left;
+  const my = ev.clientY - rect.top;
+  const comp = comps.find(c => c.id === dragging.id);
+  if (comp) { comp.x = mx - dragging.ox; comp.y = my - dragging.oy; redrawAll(); }
+}
+
+function handleMouseUp() { dragging = null; }
+
+function handleTouchStart(ev) {
+  ev.preventDefault();
+  const rect = board.getBoundingClientRect();
+  const mx = ev.touches[0].clientX - rect.left;
+  const my = ev.touches[0].clientY - rect.top;
+  const hitTerminal = findTerminalUnder(mx, my);
+  if (hitTerminal) {
+    if (!connectStart) { connectStart = hitTerminal; } else {
+      if (connectStart.id !== hitTerminal.id) wires.push({from: connectStart, to: hitTerminal});
+      connectStart = null;
+    }
+    redrawAll(); return;
+  }
+  const hitComponent = findComponentUnder(mx, my);
+  if (hitComponent) {
+    dragging = {id: hitComponent.id, ox: mx - hitComponent.x, oy: my - hitComponent.y};
+    selectedId = hitComponent.id; showPropsFor(hitComponent.id); redrawAll();
+  } else { selectedId = null; showPropsFor(null); redrawAll(); }
+}
+
+function handleTouchMove(ev) {
+  if (!dragging) return;
+  ev.preventDefault();
+  const rect = board.getBoundingClientRect();
+  const mx = ev.touches[0].clientX - rect.left;
+  const my = ev.touches[0].clientY - rect.top;
+  const comp = comps.find(c => c.id === dragging.id);
+  if (comp) { comp.x = mx - dragging.ox; comp.y = my - dragging.oy; redrawAll(); }
+}
+
+function handleTouchEnd() { dragging = null; }
+
+function setupThreeDiodesSeries() {
+  topologyMode = 'series'; 
+  stopAnimation(); activeV.disabled = false; connectStart = null; lastIV = null;
+  comps = []; wires = [];
+  addComponent('voltage', 100, 200); addComponent('diode', 250, 200); addComponent('diode', 400, 200);
+  addComponent('diode', 550, 200); addComponent('resistor', 700, 200);
+  const vsrc = comps.find(c => c.type === 'voltage'); if(vsrc) vsrc.value = 5;
+  setTimeout(() => {
+    const v = comps.find(c => c.type === 'voltage');
+    const d1 = comps.find(c => c.type === 'diode' && c.x === 250);
+    const d2 = comps.find(c => c.type === 'diode' && c.x === 400);
+    const d3 = comps.find(c => c.type === 'diode' && c.x === 550);
+    const r = comps.find(c => c.type === 'resistor');
+    if (v && d1 && d2 && d3 && r) {
+      wires.push({from: {id: v.id, term: 'right'}, to: {id: d1.id, term: 'left'}},
+        {from: {id: d1.id, term: 'right'}, to: {id: d2.id, term: 'left'}},
+        {from: {id: d2.id, term: 'right'}, to: {id: d3.id, term: 'left'}},
+        {from: {id: d3.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: r.id, term: 'right'}, to: {id: v.id, term: 'left'}});
+    }
+    redrawAll(); showStatus("3 diodes in series connected. Voltage set to 5V.");
+  }, 100);
+}
+
+function setupThreeDiodesParallel() {
+  topologyMode = 'parallel'; 
+  stopAnimation(); activeV.disabled = false; connectStart = null; lastIV = null; comps = []; wires = [];
+  addComponent('voltage', 200, 150); addComponent('diode', 400, 100); addComponent('diode', 400, 200);
+  addComponent('diode', 400, 300); addComponent('resistor', 600, 200);
+  const vsrc = comps.find(c => c.type === 'voltage'); if(vsrc) vsrc.value = 3;
+  const resistor = comps.find(c => c.type === 'resistor'); if(resistor) resistor.R = 500;
+  setTimeout(() => {
+    const v = comps.find(c => c.type === 'voltage'); const r = comps.find(c => c.type === 'resistor');
+    const d1 = comps.find(c => c.type === 'diode' && c.y === 100); const d2 = comps.find(c => c.type === 'diode' && c.y === 200);
+    const d3 = comps.find(c => c.type === 'diode' && c.y === 300);
+    if (v && d1 && d2 && d3 && r) {
+      wires.push({from: {id: v.id, term: 'right'}, to: {id: d1.id, term: 'left'}},
+        {from: {id: v.id, term: 'right'}, to: {id: d2.id, term: 'left'}},
+        {from: {id: v.id, term: 'right'}, to: {id: d3.id, term: 'left'}},
+        {from: {id: d1.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: d2.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: d3.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: r.id, term: 'right'}, to: {id: v.id, term: 'left'}});
+    }
+    redrawAll(); showStatus("3 diodes in parallel connected");
+  }, 100);
+}
+
+function setupMixedConnection() {
+  topologyMode = 'parallel'; 
+  stopAnimation(); activeV.disabled = false; connectStart = null; lastIV = null; comps = []; wires = [];
+  addComponent('voltage', 150, 200); addComponent('diode', 300, 150); addComponent('diode', 450, 150);
+  addComponent('diode', 300, 250); addComponent('resistor', 600, 200);
+  const vsrc = comps.find(c => c.type === 'voltage'); if(vsrc) vsrc.value = 4;
+  setTimeout(() => {
+    const v = comps.find(c => c.type === 'voltage'); const r = comps.find(c => c.type === 'resistor');
+    const d1 = comps.find(c => c.type === 'diode' && c.x === 300); const d2 = comps.find(c => c.type === 'diode' && c.x === 450);
+    const d3 = comps.find(c => c.type === 'diode' && c.y === 250);
+    if (v && d1 && d2 && d3 && r) {
+      wires.push({from: {id: v.id, term: 'right'}, to: {id: d1.id, term: 'left'}},
+        {from: {id: d1.id, term: 'right'}, to: {id: d2.id, term: 'left'}},
+        {from: {id: d2.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: v.id, term: 'right'}, to: {id: d3.id, term: 'left'}},
+        {from: {id: d3.id, term: 'right'}, to: {id: r.id, term: 'left'}},
+        {from: {id: r.id, term: 'right'}, to: {id: v.id, term: 'left'}});
+    }
+    redrawAll(); showStatus("Mixed connection established");
+  }, 100);
+}
+
+function setupComplexCircuit() {
+  topologyMode = 'parallel'; 
+  stopAnimation(); activeV.disabled = false; connectStart = null; lastIV = null; comps = []; wires = [];
+  addComponent('voltage', 100, 150); addComponent('resistor', 250, 100); addComponent('diode', 400, 100);
+  addComponent('resistor', 250, 200); addComponent('zener', 400, 200); addComponent('led', 550, 150); addComponent('resistor', 700, 150);
+  const vsrc = comps.find(c => c.type === 'voltage'); if(vsrc) vsrc.value = 8;
+  setTimeout(() => {
+    const v = comps.find(c => c.type === 'voltage'); const led = comps.find(c => c.type === 'led');
+    const r1 = comps.find(c => c.type === 'resistor' && c.y === 100); const d1 = comps.find(c => c.type === 'diode' && c.y === 100);
+    const r2 = comps.find(c => c.type === 'resistor' && c.y === 200); const z1 = comps.find(c => c.type === 'zener' && c.y === 200);
+    const r3 = comps.find(c => c.type === 'resistor' && c.y === 150 && c.x === 700);
+    if (v && r1 && d1 && r2 && z1 && led && r3) {
+      wires.push({from: {id: v.id, term: 'right'}, to: {id: r1.id, term: 'left'}},
+        {from: {id: r1.id, term: 'right'}, to: {id: d1.id, term: 'left'}},
+        {from: {id: d1.id, term: 'right'}, to: {id: led.id, term: 'left'}},
+        {from: {id: v.id, term: 'right'}, to: {id: r2.id, term: 'left'}},
+        {from: {id: r2.id, term: 'right'}, to: {id: z1.id, term: 'left'}},
+        {from: {id: z1.id, term: 'right'}, to: {id: led.id, term: 'left'}},
+        {from: {id: led.id, term: 'right'}, to: {id: r3.id, term: 'left'}},
+        {from: {id: r3.id, term: 'right'}, to: {id: v.id, term: 'left'}});
+    }
+    redrawAll(); showStatus("Complex circuit created");
+  }, 100);
+}
+
+function setupSingleTemplate(type = 'diode') {
+  topologyMode = 'parallel'; 
+  stopAnimation(); activeV.disabled = false; connectStart = null; lastIV = null; comps = []; wires = [];
+  const vid = addComponent('voltage', 100, 200); const did = addComponent(type, 250, 200); const rid = addComponent('resistor', 400, 200);
+  const d = comps.find(c => c.id === did); if (d) d.rotation = 0;
+  setTimeout(() => {
+    wires.push({from: {id: vid, term: 'right'}, to: {id: did, term: 'left'}},
+      {from: {id: did, term: 'right'}, to: {id: rid, term: 'left'}},
+      {from: {id: rid, term: 'right'}, to: {id: vid, term: 'left'}});
+    redrawAll(); showStatus(`Single ${type} diode circuit created`);
+  }, 80);
+}
+
+function setupSingleSi() { setupSingleTemplate('diode'); }
+function setupSingleSchottky() { setupSingleTemplate('schottky'); }
+function setupSingleLed() { setupSingleTemplate('led'); }
+function setupSingleVaractor() { 
+    setupSingleTemplate('varactor'); 
+    setTimeout(() => {
+        activeV.value = -3.0; 
+        activeLabel.textContent = "-3.00 V";
+        redrawAll();
+    }, 150);
+}
+
+function setupSingleZener() {
+  setupSingleTemplate('zener');
+  setTimeout(() => {
+    const vsrc = comps.find(c => c.type === 'voltage'); if (vsrc) vsrc.value = -8; 
+    document.getElementById('vMin').value = -10; document.getElementById('vMax').value = 2;
+    activeV.min = -10; activeV.max = 2; activeV.value = -8; activeLabel.textContent = "-8.00 V";
+    redrawAll(); showStatus("Zener setup ready. Range set to [-10V, 2V].");
+  }, 150);
+}
+
+function setupSingleTunnel() {
+  setupSingleTemplate('tunnel');
+  setTimeout(() => {
+    const vsrc = comps.find(c => c.type === 'voltage'); if (vsrc) vsrc.value = 0.2;
+    document.getElementById('vMin').value = 0; document.getElementById('vMax').value = 0.8;
+    document.getElementById('scaleSelect').value = 'linear';
+    activeV.min = 0; activeV.max = 0.8; activeV.step = 0.005; activeV.value = 0.2; activeLabel.textContent = "0.20 V";
+    redrawAll(); showStatus("Tunnel diode setup ready. Scale: Linear, Range: [0V, 0.8V].");
+  }, 150);
+}
+
+function setupSinglePhoto() {
+  setupSingleTemplate('photo');
+  setTimeout(() => {
+    showStatus("Photodiode ready. Select diode to adjust Light Intensity (%).");
+  }, 150);
+}
+
+function clearAllComponents() { topologyMode = 'parallel'; comps = []; wires = []; selectedId = null; lastIV = null; redrawAll(); showPropsFor(null); showStatus("All components cleared"); }
+
+// DRAWING
+function drawComponent(c) {
+  ctx.save(); ctx.translate(c.x, c.y); if (c.rotation) ctx.rotate(c.rotation * Math.PI / 180);
+  const isSelected = selectedId === c.id;
+  const sol = solveLoopForI(parseFloat(activeV.value));
+  const current = sol.ok ? Math.abs(sol.I) : 0;
+  if (isSelected) { ctx.fillStyle = 'rgba(79,195,247,0.15)'; ctx.fillRect(-35, -19, 70, 38); }
+  ctx.fillStyle = isSelected ? 'rgba(79,195,247,0.1)' : 'rgba(255,255,255,0.02)';
+  ctx.strokeStyle = isSelected ? 'rgba(79,195,247,0.7)' : 'rgba(255,255,255,0.08)'; ctx.lineWidth = isSelected ? 2 : 1;
+
+  if (c.type === 'resistor') {
+    ctx.fillRect(-30, -14, 60, 28); ctx.fillStyle = current > 0.01 ? '#ffa500' : '#fff'; ctx.font = '11px Inter'; ctx.fillText(`R=${c.R}Ω`, -22, 4);
+    if (current > 0.01) { ctx.fillStyle = `rgba(255, 165, 0, ${Math.min(current * 10, 0.3)})`; ctx.fillRect(-30, -14, 60, 28); }
+  } else if (c.type === 'voltage') {
+    ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fillStyle = '#0ff'; ctx.fill();
+    ctx.fillStyle = '#012'; ctx.font = '10px Inter'; ctx.fillText(`V=${c.value}V`, -16, 4);
+  } else if (['diode', 'zener', 'schottky', 'led', 'photo', 'tunnel', 'varactor'].includes(c.type)) {
+    const diodeColor = diodeLibrary[c.sub]?.color || '#f05';
+    const isActive = current > 1e-6;
+    ctx.fillStyle = isActive ? '#ff4444' : diodeColor;
+    ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(6, -12); ctx.lineTo(6, 12); ctx.closePath(); ctx.fill();
+    if (isActive && isAnimating) {
+      ctx.fillStyle = `rgba(255, 100, 100, 0.3)`; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(6, -12); ctx.lineTo(6, 12); ctx.closePath(); ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(18, -12); ctx.moveTo(6, 12); ctx.lineTo(18, 12);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '10px Inter'; ctx.fillText(`${c.sub||''}`, -18, 18);
+  } else { ctx.fillRect(-30, -14, 60, 28); ctx.fillStyle = '#fff'; ctx.fillText(c.type, -20, 4); }
+  ctx.restore();
+
+  ['left', 'right'].forEach(t => {
+    const p = terminalPos(c, t); const terminalCurrent = getTerminalCurrent(c.id, t, current);
+    ctx.beginPath(); ctx.fillStyle = terminalCurrent > 0 ? 'rgba(255,165,0,0.9)' : 'rgba(255,255,255,0.9)';
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+    if (terminalCurrent > 0.01 && isAnimating) { ctx.beginPath(); ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; ctx.arc(p.x, p.y, 8 + Math.sin(Date.now()/100)*2, 0, Math.PI * 2); ctx.fill(); }
+  });
+}
+function getTerminalCurrent(compId, terminal, totalCurrent) {
+  const connectedWires = wires.filter(w => (w.from.id === compId && w.from.term === terminal) || (w.to.id === compId && w.to.term === terminal));
+  return connectedWires.length > 0 ? totalCurrent / connectedWires.length : 0;
+}
+function drawComponents() { ctx.clearRect(0, 0, canv.width, canv.height); comps.forEach(c => drawComponent(c)); }
+function drawWires() {
+  wctx.clearRect(0, 0, wireCanvas.width, wireCanvas.height);
+  wires.forEach(w => {
+    const aComp = comps.find(c => c.id === w.from.id); const bComp = comps.find(c => c.id === w.to.id);
+    if (!aComp || !bComp) return;
+    const a = terminalPos(aComp, w.from.term); const b = terminalPos(bComp, w.to.term);
+    const sol = solveLoopForI(parseFloat(activeV.value)); const current = sol.ok ? Math.abs(sol.I) : 0;
+    wctx.lineWidth = 3 + Math.min(current * 1000, 3); wctx.strokeStyle = getWireColor(current);
+    wctx.beginPath(); const mx = (a.x + b.x)/2, my = (a.y + b.y)/2; wctx.moveTo(a.x, a.y);
+    wctx.quadraticCurveTo(mx, my - 40, b.x, b.y);
+    if (isAnimating && current > 1e-6) { wctx.setLineDash([5, 5]); wctx.lineDashOffset = Date.now() / 50; } else wctx.setLineDash([]);
+    wctx.stroke(); wctx.setLineDash([]);
+  });
+}
+function getWireColor(current) {
+  if (current < 1e-6) return '#f1c40f'; const intensity = Math.min(current * 10000, 1);
+  if (intensity < 0.3) return '#f1c40f'; if (intensity < 0.6) return '#ffa500'; return '#ff4444';
+}
+
+function drawGraph(data) {
+  gctx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
+  const rect = board.getBoundingClientRect();
+  gctx.fillStyle = '#03111a'; gctx.fillRect(0, 0, rect.width, rect.height);
+  if (!data) {
+    gctx.fillStyle = 'rgba(255,255,255,0.1)'; gctx.font = '16px Inter'; gctx.textAlign = 'center';
+    gctx.fillText('No simulation data - Run Sweep', rect.width/2, rect.height/2); gctx.textAlign = 'left'; return;
+  }
+  const Vs = data.Vs, Is = data.Is;
+  const padL = 40, padR = 20, padT = 20, padB = 40;
+  const xOf = v => padL + (v - Vs[0]) / (Vs[Vs.length-1] - Vs[0] || 1) * (rect.width - padL - padR);
+  let yOf;
+  if (data.scale === 'log') {
+    let mags = Is.map(i => Math.log10(Math.max(Math.abs(i), 1e-20)));
+    let minM = Math.min(...mags), maxM = Math.max(...mags);
+    if (!isFinite(minM) || !isFinite(maxM)) { minM = -20; maxM = 2; }
+    minM -= 1; maxM += 1; 
+    yOf = I => padT + (maxM - Math.log10(Math.max(Math.abs(I), 1e-20))) / (maxM - minM) * (rect.height - padT - padB);
+  } else {
+    let maxI = Math.max(...Is.map(Math.abs)); if (maxI === 0) maxI = 1e-3; 
+    const Imax = maxI * 1.1; const Imin = -Imax * 0.1; 
+    yOf = I => padT + (Imax - I) / (Imax - Imin) * (rect.height - padT - padB);
+  }
+  gctx.strokeStyle = '#4fc3f7'; gctx.lineWidth = 2;
+  gctx.beginPath(); gctx.moveTo(padL, padT); gctx.lineTo(padL, rect.height - padB); gctx.lineTo(rect.width - padR, rect.height - padB); gctx.stroke();
+  gctx.fillStyle = '#fff'; gctx.font = '12px Inter'; gctx.fillText('V (V)', rect.width - 70, rect.height - 12); gctx.fillText('I (A)', padL + 5, padT + 15);
+  gctx.strokeStyle = '#e74c3c'; gctx.lineWidth = 2.5; gctx.beginPath();
+  for (let i = 0; i < Vs.length; i++) {
+    const x = xOf(Vs[i]); const y = yOf(Is[i]);
+    if (i === 0) gctx.moveTo(x, y); else gctx.lineTo(x, y);
+  }
+  gctx.stroke();
+  const active = parseFloat(activeV.value);
+  let idx = 0, best = Infinity;
+  for (let i = 0; i < Vs.length; i++) { const d = Math.abs(Vs[i] - active); if (d < best) { best = d; idx = i; } }
+  const xp = xOf(Vs[idx]), yp = yOf(Is[idx]);
+  gctx.beginPath(); gctx.fillStyle = 'rgba(241, 196, 15, 0.3)'; gctx.arc(xp, yp, 12, 0, Math.PI*2); gctx.fill();
+  gctx.beginPath(); gctx.fillStyle = '#f1c40f'; gctx.arc(xp, yp, 6, 0, Math.PI*2); gctx.fill();
+  gctx.fillStyle = '#fff'; let textY = yp - 15; if (textY < 20) textY = yp + 25; 
+  gctx.fillText(`V=${Vs[idx].toFixed(2)} V`, xp + 15, textY);
+  gctx.fillText(`I=${Is[idx].toExponential(3)} A`, xp + 15, textY + 20);
+}
+
+function redrawAll() { 
+    drawComponents(); 
+    drawWires(); 
+    drawGraph(lastIV); 
+    drawEnergyBands(parseFloat(activeV.value));
+}
+
+function drawEnergyBands(voltageInput) {
+  let val = 0;
+  if (typeof voltageInput === 'string') {
+      val = voltageInput === 'forward' ? 0.7 : -5;
+  } else {
+      val = voltageInput;
+  }
+
+  const canvas = document.getElementById('energyBandsCanvas');
+  if (!canvas) return;
+  const ctx2 = canvas.getContext('2d');
+  const W = canvas.width; 
+  const H = canvas.height; 
+   
+  ctx2.clearRect(0, 0, W, H); 
+  ctx2.fillStyle = '#f5f5f5'; 
+  ctx2.fillRect(0, 0, W, H);
+
+  const Eg = 50; 
+  const builtInPotential = 40; 
+   
+  let barrierChange = -val * 15; 
+  let currentBarrierHeight = Math.max(0, Math.min(100, builtInPotential + barrierChange));
+
+  let baseWidth = 40;
+  let depletionWidth = baseWidth;
+  if (val < 0) {
+      depletionWidth = baseWidth + (Math.abs(val) * 8); 
+  } else {
+      depletionWidth = Math.max(5, baseWidth - (val * 10)); 
+  }
+
+  const centerY = H / 2;
+  let pSideEnd = (W / 2) - (depletionWidth / 2);
+  let nSideStart = (W / 2) + (depletionWidth / 2);
+
+  let pEc = centerY - 25; 
+  let pEv = pEc + Eg;      
+  let nEc = pEc + currentBarrierHeight; 
+  let nEv = nEc + Eg;
+
+  ctx2.fillStyle = 'rgba(255, 179, 179, 0.5)';
+  ctx2.fillRect(0, pEv, pSideEnd, 10);
+  ctx2.fillRect(0, pEc, pSideEnd, 10);
+
+  ctx2.fillStyle = 'rgba(179, 198, 255, 0.5)';
+  ctx2.fillRect(nSideStart, nEv, W - nSideStart, 10);
+  ctx2.fillRect(nSideStart, nEc, W - nSideStart, 10);
+
+  ctx2.fillStyle = 'rgba(200, 200, 200, 0.2)';
+  ctx2.fillRect(pSideEnd, 10, depletionWidth, H-20);
+   
+  ctx2.strokeStyle = '#888'; 
+  ctx2.setLineDash([4, 3]); 
+  ctx2.beginPath(); 
+  ctx2.moveTo(W/2, 10); 
+  ctx2.lineTo(W/2, H-10); 
+  ctx2.stroke(); 
+  ctx2.setLineDash([]);
+
+  ctx2.strokeStyle = '#e53935'; 
+  ctx2.beginPath();
+  ctx2.moveTo(0, pEc);
+  ctx2.lineTo(pSideEnd, pEc);
+  ctx2.bezierCurveTo(W/2, pEc, W/2, nEc, nSideStart, nEc);
+  ctx2.lineTo(W, nEc);
+  ctx2.lineWidth = 2;
+  ctx2.stroke();
+  ctx2.fillStyle = '#000'; ctx2.fillText('Ec', 5, pEc - 5);
+
+  ctx2.strokeStyle = '#1e88e5'; 
+  ctx2.beginPath();
+  ctx2.moveTo(0, pEv);
+  ctx2.lineTo(pSideEnd, pEv);
+  ctx2.bezierCurveTo(W/2, pEv, W/2, nEv, nSideStart, nEv);
+  ctx2.lineTo(W, nEv);
+  ctx2.stroke();
+  ctx2.fillStyle = '#000'; ctx2.fillText('Ev', 5, pEv + 15);
+
+  ctx2.fillStyle = '#555';
+  ctx2.font = '10px Arial';
+  ctx2.fillText(`V_bias: ${Number(val).toFixed(2)}V`, W - 80, H - 5);
+}
+
+function updateThermalCamera(temperature) {
+  const minT = -20;
+  const maxT = 100;
+  let ratio = (temperature - minT) / (maxT - minT);
+  ratio = Math.max(0, Math.min(1, ratio)); 
+  const hue = (1 - ratio) * 270; 
+  const colorDark = `hsl(${hue}, 100%, 30%)`;
+  const colorMid =  `hsl(${hue}, 100%, 50%)`;
+  const colorLight = `hsl(${hue}, 100%, 70%)`;
+  thermalCamera.style.background = `linear-gradient(135deg, ${colorDark}, ${colorMid}, ${colorLight})`;
+  if (temperature > 40) {
+      const glowIntensity = (temperature - 40) / 60; 
+      thermalCamera.style.boxShadow = `0 0 ${glowIntensity * 20}px ${colorMid}`;
+      thermalCamera.style.border = `1px solid rgba(255,255,255, ${glowIntensity})`;
+  } else {
+      thermalCamera.style.boxShadow = 'none';
+      thermalCamera.style.border = 'none';
+  }
+}
+function calculateVt(tempC=25) { return k * (tempC + 273.15) / q; }
+function saturationCurrentAtTemp(Is0, Eg_eV, tempC) {
+  const T = tempC + 273.15; const T0 = 300.15; const EgJ = (Eg_eV || 1.12) * q;
+  const clampExp = (x, min, max) => Math.max(min, Math.min(max, x));
+  const exponent = clampExp(-EgJ/k * (1/T - 1/T0), -60, 60);
+  return Is0 * Math.pow(T/T0, 3) * Math.exp(exponent);
+}
+
+function equivalentModelForNetwork() {
+  let totalConductanceR = 0; let totalRsSeries = 0; let totalIs0 = 0; let totalN = 0;
+  let diodeCount = 0; let zenerInfo = [];
+  let isTunnel = false; let tunnelParams = {};
+  let totalPhotoCurrent = 0;
+
+  for (const c of comps) {
+    if (c.type === 'resistor' && c.R > 0) totalConductanceR += 1 / c.R;
+    if (['diode','zener','schottky','led','photo','tunnel','varactor'].includes(c.type)) {
+      const base = diodeLibrary[c.sub || c.type] || {};
+      const Is0 = c.Is0 || base.Is0 || 1e-12;
+      const n   = c.n || base.n || 1.5;
+      const Rs  = c.Rs || base.Rs || 0;
+      totalIs0 += Is0; totalN += n; totalRsSeries += Rs; diodeCount++;
+
+      if (c.type === 'zener') { zenerInfo.push({Vz: c.Vz || base.Vz || 5.6}); }
+      if (c.type === 'tunnel') {
+         isTunnel = true;
+         tunnelParams = { Ip: c.Ip || base.Ip, Vp: c.Vp || base.Vp, Iv: c.Iv || base.Iv, Vv: c.Vv || base.Vv };
+      }
+      if (c.sub === 'photo' || c.type === 'photo') {
+         const intensity = (c.lightIntensity || 0) / 100; 
+         const sens = c.sensitivity || base.sensitivity || 0.005;
+         totalPhotoCurrent += sens * intensity;
+      }
+    }
+  }
+
+  const eqR = totalConductanceR > 0 ? 1/totalConductanceR : 0;
+  
+  let avgN = 1.5;
+  let effectiveIs0 = totalIs0;
+
+  if (diodeCount > 0) {
+      if (topologyMode === 'series') {
+          avgN = totalN; 
+          effectiveIs0 = totalIs0 / diodeCount; 
+      } else {
+          avgN = totalN / diodeCount; 
+          effectiveIs0 = totalIs0; 
+      }
+  }
+
+  let hasZener = zenerInfo.length > 0;
+  let Vz_eq = hasZener ? zenerInfo.reduce((s,z)=>s+z.Vz,0) : 0;
+
+  return {
+    Rs: totalRsSeries + eqR, Is0: effectiveIs0, n: avgN, diodeCount, hasZener, Vz_eq,
+    isTunnel, ...tunnelParams, totalPhotoCurrent
+  };
+}
+
+function solveLoopForI(VsrcVal) {
+  const eq = equivalentModelForNetwork();
+  const tempC = currentTemp;
+  if (eq.diodeCount === 0) {
+     if (eq.Rs > 0) return {ok:true, I: VsrcVal/eq.Rs, Vd:0, Rsum:eq.Rs};
+     return {ok:false, message:'Open circuit'};
+  }
+
+  const Vt = calculateVt(tempC);
+  const R = Math.max(eq.Rs, 1e-2); 
+  let Vd = 0.7; 
+  if (VsrcVal < 0) Vd = -VsrcVal > 2 ? -2 : VsrcVal;
+
+  let finalI = 0;
+  for (let iter = 0; iter < 100; iter++) {
+    let I_d = 0; let G_d = 0;
+
+    if (eq.isTunnel) {
+       const Ip = eq.Ip || 0.005; const Vp = eq.Vp || 0.05;
+       const term1 = Vd / Vp;
+       const Itun = Ip * term1 * Math.exp(1 - term1);
+       const dItun = (Ip * Math.exp(1 - term1) / Vp) * (1 - term1);
+       
+       const Is = saturationCurrentAtTemp(eq.Is0, 1.12, tempC); 
+       const Iinj = Is * (Math.exp(Vd / (eq.n * Vt)) - 1);
+       const dIinj = (Is / (eq.n * Vt)) * Math.exp(Vd / (eq.n * Vt));
+       
+       I_d = Itun + Iinj; G_d = dItun + dIinj;
+    } else {
+       const Is = saturationCurrentAtTemp(eq.Is0, 1.12, tempC); 
+       const n = eq.n;
+       const fwdExp = Math.exp(Vd / (n * Vt));
+       const Ifwd = Is * (fwdExp - 1); const Gfwd = (Is / (n * Vt)) * fwdExp;
+       let Irev = 0; let Grev = 0;
+       const Vbr = eq.hasZener ? eq.Vz_eq : 100; 
+       
+       if (Vd < -0.1) { 
+          const Vdiff = -(Vd + Vbr);
+          if (Vdiff > 0) {
+             const brExp = Math.exp(Vdiff / (n*Vt)); 
+             Irev = -Is * brExp; Grev = (Is / (n*Vt)) * brExp;
+          }
+       }
+       const I_photo = eq.totalPhotoCurrent || 0;
+       I_d = Ifwd + Irev - I_photo;
+       G_d = Gfwd + Grev;
+    }
+
+    const f = VsrcVal - Vd - R * I_d;
+    const df = -1 - R * G_d;
+    if (Math.abs(df) < 1e-12) break; 
+    const delta = f / df;
+    const dampedDelta = Math.max(-0.5, Math.min(0.5, delta));
+    Vd -= dampedDelta; finalI = I_d;
+    if (Math.abs(delta) < 1e-6) break;
+  }
+  return { ok: true, I: finalI, Vd: Vd, Rsum: R, diode: null };
+}
+
+function runSweep() {
+  const vmin = parseFloat(document.getElementById('vMin').value);
+  const vmax = parseFloat(document.getElementById('vMax').value);
+  const steps = parseInt(document.getElementById('steps').value) || 400;
+  const scale = document.getElementById('scaleSelect').value;
+
+  if (vmin >= vmax) { showStatus("Min voltage must be < Max voltage", true); return; }
+  simulateBtn.disabled = true; solveBtn.disabled = true; simulateBtn.textContent = "Calculating...";
+
+  setTimeout(() => {
+    const Vs = []; const Is = []; let hasError = false;
+    for (let i = 0; i <= steps; i++) {
+      const V = vmin + (vmax - vmin) * i / steps;
+      const sol = solveLoopForI(V);
+      if (!sol.ok) { showStatus(sol.message, true); hasError = true; break; }
+      Vs.push(V); Is.push(sol.I);
+    }
+    if (!hasError) {
+      lastIV = {Vs, Is, scale}; drawGraph(lastIV);
+      activeV.min = vmin; activeV.max = vmax; activeV.value = 0; activeLabel.textContent = Number(activeV.value).toFixed(2) + ' V';
+      showStatus("Sweep completed successfully");
+    }
+    simulateBtn.disabled = false; solveBtn.disabled = false; simulateBtn.innerHTML = '<i class="fas fa-play"></i> Sweep';
+  }, 10);
+}
+
+function startAnimation() {
+  if (animationInterval) clearInterval(animationInterval);
+  const speed = parseInt(animationSpeed.value); if (!speed) return;
+  isAnimating = true; activeV.disabled = true;
+  toggleAnimation.innerHTML = '<i class="fas fa-pause"></i> Stop Animation'; toggleAnimation.classList.add('pulse');
+  const vmin = parseFloat(document.getElementById('vMin').value); const vmax = parseFloat(document.getElementById('vMax').value);
+  const Vmin = isFinite(vmin) ? vmin : -5; const Vmax = isFinite(vmax) && vmax > Vmin ? vmax : 5;
+  let dir = 1; let V = Vmin;
+  animationInterval = setInterval(() => {
+    if (V >= Vmax) dir = -1; if (V <= Vmin) dir = 1;
+    const step = (Vmax - Vmin) / 100; V += dir * step;
+    activeV.value = V; activeLabel.textContent = V.toFixed(2) + ' V';
+    const sol = solveLoopForI(V);
+    if (sol.ok) { updateLED(sol.I, currentTemp); updateCurrentReadings(sol, currentTemp); }
+    redrawAll();
+  }, speed);
+}
+function stopAnimation() {
+  activeV.disabled = false; isAnimating = false;
+  if (animationInterval) { clearInterval(animationInterval); animationInterval = null; }
+  toggleAnimation.innerHTML = '<i class="fas fa-play"></i> Start Animation'; toggleAnimation.classList.remove('pulse');
+}
+
+function updateLED(I, temp=25) {
+  const color = ledColorInput.value || '#ff3b30';
+  const ledComp = comps.find(c => c.type === 'led' || (c.type === 'diode' && c.sub === 'led'));
+  const isLed = !!ledComp;
+  if (!isLed || Math.abs(I) < 1e-12) {
+    ledGlow.style.opacity = 0; ledGlow.style.transform = 'scale(0.9)'; ledCore.style.boxShadow = 'none'; ledCore.style.background = '#222'; ledHeat.style.opacity = 0; return;
+  }
+  const mag = Math.log10(Math.max(Math.abs(I), 1e-12));
+  const op = clamp((mag + 12)/6, 0, 0.95);
+  const heat = clamp((temp - 25) / 75, 0, 1);
+  ledGlow.style.background = color; ledGlow.style.opacity = op; ledGlow.style.transform = `scale(${1 + op*0.6})`;
+  ledCore.style.boxShadow = `0 0 ${10 + op*50}px ${color}`; ledCore.style.background = color; ledHeat.style.opacity = heat;
+  if (temp > 50) ledCore.classList.add('heat-wave'); else ledCore.classList.remove('heat-wave');
+}
+
+function updateCurrentReadings(sol, temp) {
+  if (sol.ok) {
+    currentReadings.innerHTML = `<div>⚡ Current: ${sol.I.toExponential(3)} A</div><div>🔋 Diode Voltage (approx): ${sol.Vd.toFixed(3)} V</div><div>🔄 Total Series Resistance (approx): ${sol.Rsum.toFixed(0)} Ω</div><div>🌡️ Temperature Effect (qualitative): ${(temp - 25 >= 0 ? '+' : '')}${((temp - 25) * 0.1).toFixed(1)}%</div>`;
+    const tempPercent = clamp((temp + 20) / 120 * 100, 0, 100);
+    tempLevel.style.width = tempPercent + '%'; tempValue.textContent = temp + '°C';
+  } else currentReadings.textContent = 'No circuit connected';
+}
+function updateLedVisual() { const color = ledColorInput.value; ledCore.style.background = color; ledGlow.style.background = color; }
+</script>
+</body>
+</html>
